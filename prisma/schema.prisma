@@ -1,0 +1,335 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ChurchStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ChurchRole {
+  MASTER
+  COLLABORATOR
+}
+
+enum EventType {
+  CELULA
+  CULTO_LAR
+  ESTUDO_BIBLICO
+  CONGRESSO
+  CANTATA
+  CULTO_ESPECIAL
+}
+
+enum MediaType {
+  PHOTO
+  VIDEO
+}
+
+enum NotificationType {
+  NEW_EVENT_FROM_FOLLOWED_CHURCH
+  FRIEND_GOING_TO_EVENT
+  NEW_COMMENT
+}
+
+enum ReportTargetType {
+  POST
+  EVENT
+  MEMBER
+  CHURCH
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String?
+  email           String?   @unique
+  emailVerified   DateTime?
+  image           String?
+  username        String?   @unique
+  isPlatformAdmin Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  member         Member?
+  churchAdmins   ChurchAdmin[]
+
+  @@index([username])
+  @@index([email])
+}
+
+model Member {
+  id           String  @id @default(cuid())
+  userId       String  @unique
+  displayName  String
+  avatarUrl    String?
+  bio          String?
+  city         String?
+  denomination String?
+
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events            Event[]             @relation("EventAuthorMember")
+  posts             Post[]              @relation("PostAuthorMember")
+  comments          Comment[]
+  likes             Like[]
+  eventInteractions EventInteraction[]
+  followers         UserFollow[]        @relation("MemberFollower")
+  following         UserFollow[]        @relation("MemberFollowing")
+  churchFollows     ChurchFollow[]
+  notifications     Notification[]
+  reports           Report[]
+
+  @@index([city])
+}
+
+model Church {
+  id           String       @id @default(cuid())
+  name         String
+  address      String
+  city         String
+  denomination String
+  description  String?
+  logoUrl      String?
+  socialLinks  Json?
+  status       ChurchStatus @default(PENDING)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  admins      ChurchAdmin[]
+  events      Event[]       @relation("EventAuthorChurch")
+  posts       Post[]        @relation("PostAuthorChurch")
+  eventSeries EventSeries[]
+  follows     ChurchFollow[]
+
+  @@index([city])
+  @@index([status])
+  @@index([name])
+}
+
+model ChurchAdmin {
+  id       String     @id @default(cuid())
+  userId   String
+  churchId String
+  role     ChurchRole
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  church Church @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, churchId])
+  @@index([churchId])
+  @@index([userId])
+}
+
+model EventSeries {
+  id        String   @id @default(cuid())
+  churchId  String
+  title     String
+  createdAt DateTime @default(now())
+
+  church Church  @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  events Event[]
+
+  @@index([churchId])
+}
+
+model Event {
+  id              String    @id @default(cuid())
+  title           String
+  type            EventType
+  authorMemberId  String?
+  authorChurchId  String?
+  seriesId        String?
+  date            DateTime
+  address         String
+  city            String
+  latitude        Float?
+  longitude       Float?
+  bannerUrl       String?
+  price           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  authorMember     Member?            @relation("EventAuthorMember", fields: [authorMemberId], references: [id], onDelete: SetNull)
+  authorChurch     Church?            @relation("EventAuthorChurch", fields: [authorChurchId], references: [id], onDelete: Cascade)
+  series           EventSeries?       @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  comments         Comment[]
+  likes            Like[]
+  eventInteractions EventInteraction[]
+
+  @@index([city])
+  @@index([date])
+  @@index([authorChurchId])
+  @@index([authorMemberId])
+}
+
+model Post {
+  id             String     @id @default(cuid())
+  authorMemberId String?
+  authorChurchId String?
+  text           String?
+  mediaUrl       String?
+  mediaType      MediaType?
+  createdAt      DateTime   @default(now())
+
+  authorMember Member?   @relation("PostAuthorMember", fields: [authorMemberId], references: [id], onDelete: Cascade)
+  authorChurch Church?   @relation("PostAuthorChurch", fields: [authorChurchId], references: [id], onDelete: Cascade)
+  comments     Comment[]
+  likes        Like[]
+
+  @@index([createdAt])
+}
+
+model Comment {
+  id             String   @id @default(cuid())
+  authorMemberId String
+  postId         String?
+  eventId        String?
+  content        String
+  createdAt      DateTime @default(now())
+
+  authorMember Member  @relation(fields: [authorMemberId], references: [id], onDelete: Cascade)
+  post         Post?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  event        Event?  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([eventId])
+  @@index([authorMemberId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  memberId  String
+  postId    String?
+  eventId   String?
+  createdAt DateTime @default(now())
+
+  member Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  post   Post?   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  event  Event?  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, postId])
+  @@unique([memberId, eventId])
+  @@index([postId])
+  @@index([eventId])
+}
+
+model UserFollow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  Member @relation("MemberFollower", fields: [followerId], references: [id], onDelete: Cascade)
+  following Member @relation("MemberFollowing", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model ChurchFollow {
+  id        String   @id @default(cuid())
+  followerId String
+  churchId  String
+  createdAt DateTime @default(now())
+
+  follower Member  @relation(fields: [followerId], references: [id], onDelete: Cascade)
+  church   Church  @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, churchId])
+  @@index([followerId])
+  @@index([churchId])
+}
+
+model EventInteraction {
+  id        String  @id @default(cuid())
+  memberId  String
+  eventId   String
+  going     Boolean @default(false)
+  favorited Boolean @default(false)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  event  Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, eventId])
+  @@index([eventId])
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  type        NotificationType
+  referenceId String
+  read        Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  recipient Member @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, read])
+  @@index([recipientId, createdAt])
+}
+
+model Report {
+  id         String           @id @default(cuid())
+  reporterId String
+  targetType ReportTargetType
+  targetId   String
+  reason     String
+  status     ReportStatus     @default(PENDING)
+  createdAt  DateTime         @default(now())
+
+  reporter Member @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([reporterId])
+}
