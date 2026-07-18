@@ -1,5 +1,10 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prismaMock } from "@/test/mocks/prisma";
+
+vi.mock("./geocoding.service", () => ({
+  geocodeAddress: vi.fn().mockResolvedValue(null),
+}));
+
 import {
   createChurch,
   getChurchById,
@@ -29,7 +34,18 @@ describe("createChurch", () => {
     const result = await createChurch(data);
     expect(result.id).toBe("c1");
     expect(result.status).toBe("PENDING");
-    expect(prismaMock.church.create).toHaveBeenCalledWith({ data });
+    expect(prismaMock.church.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: "Igreja Teste",
+          address: "Rua A, 123",
+          city: "São Paulo",
+          denomination: "Batista",
+          latitude: null,
+          longitude: null,
+        }),
+      }),
+    );
   });
 });
 

@@ -1,9 +1,26 @@
 import { prisma } from "@/lib/prisma";
+import { geocodeAddress } from "./geocoding.service";
 import {
   notifyChurchFollowers,
   notifyUserFollowers,
 } from "./notification.service";
 import type { EventType } from "@prisma/client";
+
+async function resolveCoordinates(
+  address: string,
+  city: string,
+  explicitLat?: number,
+  explicitLng?: number,
+): Promise<{ latitude?: number | null; longitude?: number | null }> {
+  if (explicitLat !== undefined && explicitLng !== undefined) {
+    return { latitude: explicitLat, longitude: explicitLng };
+  }
+  const geo = await geocodeAddress(address, city);
+  return {
+    latitude: geo?.lat ?? null,
+    longitude: geo?.lng ?? null,
+  };
+}
 
 export async function createMemberEvent(data: {
   title: string;
@@ -17,6 +34,7 @@ export async function createMemberEvent(data: {
   bannerUrl?: string;
   price?: string;
 }) {
+  const coords = await resolveCoordinates(data.address, data.city, data.latitude, data.longitude);
   return prisma.event.create({
     data: {
       title: data.title,
@@ -25,8 +43,8 @@ export async function createMemberEvent(data: {
       date: data.date,
       address: data.address,
       city: data.city,
-      latitude: data.latitude,
-      longitude: data.longitude,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
       bannerUrl: data.bannerUrl,
       price: data.price,
     },
@@ -46,7 +64,8 @@ export async function createChurchEvent(data: {
   bannerUrl?: string;
   price?: string;
 }) {
-  const event = await prisma.event.create({ data });
+  const coords = await resolveCoordinates(data.address, data.city, data.latitude, data.longitude);
+  const event = await prisma.event.create({ data: { ...data, ...coords } });
 
   await notifyChurchFollowers(data.authorChurchId, event.id);
 
@@ -137,7 +156,25 @@ export async function updateEvent(
     seriesId?: string | null;
   },
 ) {
-  return prisma.event.update({ where: { id }, data });
+  const withGeo = { ...data };
+
+  if (data.address || data.city) {
+    const existing = await prisma.event.findUnique({
+      where: { id },
+      select: { address: true, city: true },
+    });
+    if (existing) {
+      const address = data.address || existing.address;
+      const city = data.city || existing.city;
+      const geo = await geocodeAddress(address, city);
+      if (geo) {
+        withGeo.latitude = geo.lat;
+        withGeo.longitude = geo.lng;
+      }
+    }
+  }
+
+  return prisma.event.update({ where: { id }, data: withGeo });
 }
 
 export async function deleteEvent(id: string) {

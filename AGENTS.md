@@ -96,6 +96,7 @@ Nenhuma tarefa termina só "no disco". Ao concluir uma tarefa que passou pelos c
   - Código com lint quebrado, testes falhando, ou supressões de lint não justificadas (seções 5 e 6).
 - **Antes de dar `push`**, o agente deve confirmar que os critérios 1–6 da seção 9 estão satisfeitos — commit e push só acontecem depois disso, nunca antes.
 - **Push**: subir a branch para o remoto (`git push -u origin <branch>`) ao final da tarefa. Se o fluxo do time usar Pull Request, abrir o PR com uma descrição curta apontando para o arquivo criado em `docs/changes/` daquela tarefa (não duplicar o conteúdo, apenas linkar/referenciar).
+- **PR sempre para develop**: todo Pull Request deve ter `develop` como branch de destino (base). Nunca abrir PR direto para `main`. Se o projeto ainda não tiver `develop` no remoto, criar a branch `develop` a partir de `main` antes de abrir o PR.
 - **Nunca usar `--force` / `--force-with-lease`** em branch compartilhada (`main`, `develop`) e nunca reescrever histórico (`rebase -i`, `commit --amend`) de commits que já foram enviados a uma branch compartilhada.
 - Se o agente não tiver certeza sobre credenciais de push, permissão de branch protegida, ou se algo no fluxo de git parecer arriscado (ex: precisa de force push para resolver conflito), deve parar e perguntar em vez de decidir sozinho.
 

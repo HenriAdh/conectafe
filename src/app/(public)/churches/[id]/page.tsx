@@ -1,6 +1,8 @@
 import { getChurchById } from "@/services/church.service";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { MapsProvider } from "@/components/maps-provider";
+import { Map } from "@/components/map";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +49,17 @@ export default async function ChurchDetailPage({
           {church._count.events}
         </p>
       </div>
+
+      {church.latitude && church.longitude && (
+        <div className="mb-6">
+          <MapsProvider>
+            <Map
+              center={{ lat: church.latitude, lng: church.longitude }}
+              title={church.name}
+            />
+          </MapsProvider>
+        </div>
+      )}
 
       <div className="flex gap-3">
         <Link
