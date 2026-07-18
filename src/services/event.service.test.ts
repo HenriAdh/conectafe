@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prismaMock } from "@/test/mocks/prisma";
 
+vi.mock("./geocoding.service", () => ({
+  geocodeAddress: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock("./notification.service", () => ({
   notifyChurchFollowers: vi.fn(),
   notifyUserFollowers: vi.fn(),
@@ -37,7 +41,15 @@ describe("createMemberEvent", () => {
 
     const result = await createMemberEvent(data);
     expect(result.id).toBe("e1");
-    expect(prismaMock.event.create).toHaveBeenCalledWith({ data });
+    expect(prismaMock.event.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          title: "Célula do Bairro",
+          latitude: null,
+          longitude: null,
+        }),
+      }),
+    );
   });
 
   it("cria evento sem campos opcionais", async () => {

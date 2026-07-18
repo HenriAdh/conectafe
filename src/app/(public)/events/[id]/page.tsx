@@ -1,6 +1,8 @@
 import { getEventById } from "@/services/event.service";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { MapsProvider } from "@/components/maps-provider";
+import { Map } from "@/components/map";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +57,17 @@ export default async function EventDetailPage({
           </p>
         )}
       </div>
+
+      {event.latitude && event.longitude && (
+        <div className="mb-6">
+          <MapsProvider>
+            <Map
+              center={{ lat: event.latitude, lng: event.longitude }}
+              title={event.title}
+            />
+          </MapsProvider>
+        </div>
+      )}
 
       <div className="mb-6 rounded-xl border border-zinc-200 p-4">
         <h2 className="font-semibold">Organizador</h2>

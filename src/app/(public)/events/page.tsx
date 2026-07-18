@@ -1,5 +1,7 @@
 import { listEvents } from "@/services/event.service";
 import Link from "next/link";
+import { MapsProvider } from "@/components/maps-provider";
+import { EventsMap } from "@/components/events-map";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +13,29 @@ export default async function EventsPage({
   const { city } = await searchParams;
   const events = await listEvents({ city, from: new Date() });
 
+  const pins = events
+    .filter((e) => e.latitude && e.longitude)
+    .map((e) => ({
+      id: e.id,
+      title: e.title,
+      lat: e.latitude!,
+      lng: e.longitude!,
+    }));
+
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
       <h1 className="text-2xl font-bold">Eventos</h1>
       <p className="mt-1 text-zinc-600">
         {city ? `Eventos em ${city}` : "Descubra eventos perto de você"}
       </p>
+
+      {pins.length > 0 && (
+        <div className="mt-4">
+          <MapsProvider>
+            <EventsMap events={pins} />
+          </MapsProvider>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {events.map((event) => {

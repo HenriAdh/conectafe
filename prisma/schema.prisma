@@ -139,6 +139,8 @@ model Church {
   city         String
   denomination String
   description  String?
+  latitude     Float?
+  longitude    Float?
   logoUrl      String?
   socialLinks  Json?
   status       ChurchStatus @default(PENDING)

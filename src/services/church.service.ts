@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { geocodeAddress } from "./geocoding.service";
 import type { ChurchStatus, ChurchRole } from "@prisma/client";
 
 export async function createChurch(data: {
@@ -10,7 +11,14 @@ export async function createChurch(data: {
   logoUrl?: string;
   socialLinks?: Record<string, string>;
 }) {
-  return prisma.church.create({ data });
+  const geo = await geocodeAddress(data.address, data.city);
+  return prisma.church.create({
+    data: {
+      ...data,
+      latitude: geo?.lat ?? null,
+      longitude: geo?.lng ?? null,
+    },
+  });
 }
 
 export async function getChurchById(id: string) {
@@ -75,9 +83,26 @@ export async function updateChurch(
     description?: string;
     logoUrl?: string;
     socialLinks?: Record<string, string>;
+    latitude?: number | null;
+    longitude?: number | null;
   },
 ) {
-  return prisma.church.update({ where: { id }, data });
+  const withGeo: Record<string, unknown> = { ...data };
+
+  if (data.address || data.city) {
+    const existing = await prisma.church.findUnique({ where: { id } });
+    if (existing) {
+      const address = data.address || existing.address;
+      const city = data.city || existing.city;
+      const geo = await geocodeAddress(address, city);
+      if (geo) {
+        withGeo.latitude = geo.lat;
+        withGeo.longitude = geo.lng;
+      }
+    }
+  }
+
+  return prisma.church.update({ where: { id }, data: withGeo });
 }
 
 export async function listChurchAdmins(churchId: string) {
